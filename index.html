@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDM Pallet Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1B3A6B; --bg: #F5F6FA; --white: #fff; --border: #E2E6ED;
+    --text: #1A1D23; --muted: #6B7280;
+    --green-bg: #EAF3DE; --green-text: #3B6D11;
+    --red-bg: #FCEBEB; --red-text: #A32D2D;
+    --amber-bg: #FAEEDA; --amber-text: #854F0B;
+    --blue-bg: #E3EAF7; --blue-text: #1B3A6B;
+    --radius: 10px; --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: var(--navy); color: #fff; padding: 0 2rem; height: 58px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 17px; font-weight: 700; }
+  .header-nav { display: flex; gap: 8px; }
+  .nav-btn { background: rgba(255,255,255,0.12); border: none; color: #fff; padding: 7px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-family: Arial,sans-serif; }
+  .nav-btn:hover { background: rgba(255,255,255,0.22); }
+  .nav-btn.active { background: rgba(255,255,255,0.25); font-weight: 700; }
+  .page { display: none; padding: 1.5rem 2rem; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+  .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .metric { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; box-shadow: var(--shadow); }
+  .metric .label { font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric .value { font-size: 26px; font-weight: 700; color: var(--navy); }
+  .metric .value.red { color: #A32D2D; } .metric .value.amber { color: #854F0B; }
+  .card { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); margin-bottom: 1.25rem; }
+  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 1rem; }
+  .form-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+  .field label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  select, input[type=text], input[type=date] { height: 38px; border: 1px solid var(--border); border-radius: 7px; padding: 0 10px; font-size: 14px; font-family: Arial,sans-serif; background: var(--white); color: var(--text); outline: none; width: 100%; }
+  select:focus, input:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(27,58,107,0.1); }
+  .btn { height: 38px; padding: 0 18px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px; font-family: Arial,sans-serif; font-weight: 700; transition: opacity 0.15s; white-space: nowrap; }
+  .btn:hover { opacity: 0.85; } .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-secondary { background: var(--white); color: var(--navy); border: 1px solid var(--border); }
+  .btn-sm { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 6px; border: none; cursor: pointer; font-family: Arial,sans-serif; font-weight: 700; }
+  .btn-dispatch { background: var(--blue-bg); color: var(--blue-text); }
+  .btn-edit { background: #F0F4FF; color: #2A4F8F; }
+  .btn-del { background: var(--red-bg); color: var(--red-text); }
+  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+  .filters select { width: auto; min-width: 130px; height: 34px; font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; padding: 9px 10px; background: var(--navy); color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: #F8F9FC; }
+  tbody td { padding: 8px 10px; vertical-align: middle; }
+  .seq-num { font-family: monospace; font-weight: 700; color: var(--navy); font-size: 13px; }
+  .badge { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 99px; font-weight: 700; white-space: nowrap; }
+  .badge-pass { background: var(--green-bg); color: var(--green-text); }
+  .badge-rejected { background: var(--red-bg); color: var(--red-text); }
+  .badge-reworked { background: var(--amber-bg); color: var(--amber-text); }
+  .badge-storage { background: #F0F4FF; color: #2A4F8F; }
+  .badge-dispatched { background: var(--blue-bg); color: var(--blue-text); }
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); font-size: 13px; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .tag { display: flex; align-items: center; gap: 6px; background: #EEF1F7; border: 1px solid var(--border); border-radius: 99px; padding: 4px 12px; font-size: 13px; }
+  .tag-del { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 2px; }
+  .tag-del:hover { color: var(--red-text); }
+  .add-row { display: flex; gap: 8px; }
+  .add-row input { max-width: 260px; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--white); border-radius: var(--radius); padding: 1.5rem; width: 420px; max-width: 95vw; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+  .modal h3 { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 1rem; }
+  .modal .field { margin-bottom: 0.75rem; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+  .setup-box { background: #FFF8E1; border: 1px solid #FFD54F; border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.25rem; }
+  .setup-box h3 { color: #854F0B; font-size: 15px; margin-bottom: 0.5rem; }
+  .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--navy); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; }
+  .loading { text-align:center; padding: 2rem; color: var(--muted); font-size: 13px; }
+  @media (max-width: 800px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .page { padding: 1rem; }
+    header { padding: 0 1rem; }
+    header h1 { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div style="font-size:10px;opacity:0.55;letter-spacing:0.08em;text-transform:uppercase">Eswatini Drum Manufacturers</div>
+    <h1>Pallet Production Tracker</h1>
+  </div>
+  <div class="header-nav">
+    <button class="nav-btn active" onclick="showPage('log',this)">Log</button>
+    <button class="nav-btn" onclick="showPage('records',this)">Records</button>
+    <button class="nav-btn" onclick="showPage('dispatch',this)">Dispatch</button>
+    <button class="nav-btn" onclick="showPage('settings',this)">Settings</button>
+  </div>
+</header>
+
+<div id="page-log" class="page active">
+  <div id="setupWarning" class="setup-box" style="display:none">
+    <h3>⚠ One-time setup required</h3>
+    <p style="font-size:13px;color:#854F0B;margin-bottom:8px">Paste your Google Apps Script Web App URL below to connect to your Google Sheet.</p>
+    <input type="text" id="setupUrl" placeholder="https://script.google.com/macros/s/XXXXXX/exec">
+    <div style="margin-top:10px"><button class="btn btn-primary" onclick="saveScriptUrl('setupUrl')">Connect</button></div>
+  </div>
+  <div class="metrics">
+    <div class="metric"><div class="label">Total produced</div><div class="value" id="m-total">—</div></div>
+    <div class="metric"><div class="label">Today</div><div class="value" id="m-today">—</div></div>
+    <div class="metric"><div class="label">In storage</div><div class="value" id="m-storage">—</div></div>
+    <div class="metric"><div class="label">Rejected</div><div class="value red" id="m-rejected">—</div></div>
+    <div class="metric"><div class="label">Reworked</div><div class="value amber" id="m-reworked">—</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Log a pallet</div>
+    <div class="form-row">
+      <div class="field"><label>Shift</label><select id="fShift"></select></div>
+      <div class="field"><label>Pallet type</label><select id="fType"></select></div>
+      <div class="field"><label>Prod. status</label>
+        <select id="fStatus"><option>Pass</option><option>Rejected</option><option>Reworked</option></select>
+      </div>
+      <div class="field" style="flex:2"><label>Notes (optional)</label>
+        <input type="text" id="fNotes" placeholder="e.g. minor wane, customer ref...">
+      </div>
+      <button class="btn btn-primary" onclick="logPallet()" id="btnLog">+ Log pallet</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Today's log</div>
+    <div id="todayTable"><div class="loading">Loading...</div></div>
+  </div>
+</div>
+
+<div id="page-records" class="page">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+      <div class="card-title" style="margin:0">All records</div>
+      <button class="btn btn-secondary" onclick="exportCSV()" style="height:34px;font-size:12px">↓ Export CSV</button>
+    </div>
+    <div class="filters">
+      <span style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase">Filter:</span>
+      <select id="fltStatus" onchange="renderRecords()"><option value="">All statuses</option><option>Pass</option><option>Rejected</option><option>Reworked</option></select>
+      <select id="fltShift" onchange="renderRecords()"><option value="">All shifts</option></select>
+      <select id="fltDate" onchange="renderRecords()"><option value="">All dates</option></select>
+      <select id="fltType" onchange="renderRecords()"><option value="">All types</option></select>
+      <select id="fltDispatch" onchange="renderRecords()"><option value="">All dispatch</option><option>In Storage</option><option>Dispatched</option></select>
+    </div>
+    <div id="recordsTable"><div class="loading">Loading...</div></div>
+  </div>
+</div>
+
+<div id="page-dispatch" class="page">
+  <div class="card">
+    <div class="card-title">Pallets in storage — ready to dispatch</div>
+    <div id="dispatchTable"><div class="loading">Loading...</div></div>
+  </div>
+</div>
+
+<div id="page-settings" class="page">
+  <div class="card">
+    <div class="card-title">Pallet types</div>
+    <div class="tag-list" id="typeList"></div>
+    <div class="add-row">
+      <input type="text" id="newType" placeholder="Add new type..." onkeydown="if(event.key==='Enter')addType()">
+      <button class="btn btn-primary" onclick="addType()">Add</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Shifts</div>
+    <div class="tag-list" id="shiftList"></div>
+    <div class="add-row">
+      <input type="text" id="newShift" placeholder="Add shift..." onkeydown="if(event.key==='Enter')addShift()">
+      <button class="btn btn-primary" onclick="addShift()">Add</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Google Apps Script URL</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Your deployed Web App URL from Google Apps Script.</p>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="scriptUrlSetting" placeholder="https://script.google.com/macros/s/XXXXXX/exec" style="font-family:monospace;font-size:12px">
+      <button class="btn btn-primary" onclick="saveScriptUrl('scriptUrlSetting')">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="dispatchModal">
+  <div class="modal">
+    <h3>Mark as Dispatched</h3>
+    <input type="hidden" id="dSeq">
+    <div class="field"><label>Pallet</label><input type="text" id="dPalletInfo" disabled style="background:#F5F6FA;color:var(--muted)"></div>
+    <div class="field"><label>Customer / Destination</label><input type="text" id="dCustomer" placeholder="e.g. Riverside Citrus, Midal Cables..."></div>
+    <div class="field"><label>Dispatch date</label><input type="date" id="dDate"></div>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmDispatch()">Confirm dispatch</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <h3>Edit entry</h3>
+    <input type="hidden" id="eSeq">
+    <div class="field"><label>Shift</label><select id="eShift"></select></div>
+    <div class="field"><label>Pallet type</label><select id="eType"></select></div>
+    <div class="field"><label>Prod. status</label>
+      <select id="eStatus"><option>Pass</option><option>Rejected</option><option>Reworked</option></select>
+    </div>
+    <div class="field"><label>Notes</label><input type="text" id="eNotes" placeholder="Optional notes"></div>
+    <div class="modal-btns">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmEdit()">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var config = { pallet_types: [], shifts: [] };
+var allRows = [];
+
+function getUrl() { return localStorage.getItem('edm_script_url') || ''; }
+
+function saveScriptUrl(inputId) {
+  var url = document.getElementById(inputId).value.trim();
+  if (!url) { toast('Please paste the URL first', true); return; }
+  localStorage.setItem('edm_script_url', url);
+  document.getElementById('setupWarning').style.display = 'none';
+  var s = document.getElementById('scriptUrlSetting');
+  if (s) s.value = url;
+  toast('Connected! Loading data...');
+  init();
+}
+
+async function apiGet(action) {
+  var r = await fetch(getUrl() + '?action=' + action);
+  return r.json();
+}
+
+async function apiPost(body) {
+  var r = await fetch(getUrl(), { method:'POST', body: JSON.stringify(body) });
+  return r.json();
+}
+
+async function init() {
+  if (!getUrl()) { document.getElementById('setupWarning').style.display = 'block'; return; }
+  var s = document.getElementById('scriptUrlSetting');
+  if (s) s.value = getUrl();
+  await loadConfig();
+  await loadLog();
+}
+
+async function loadConfig() {
+  try {
+    var d = await apiGet('config');
+    if (d.ok) { config = d; populateSelects(); }
+  } catch(e) {}
+}
+
+async function loadLog() {
+  try {
+    var d = await apiGet('read');
+    if (d.ok) { allRows = d.rows; renderMetrics(); renderToday(); }
+  } catch(e) { toast('Could not reach Google Sheet', true); }
+}
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'records')  renderRecords();
+  if (name === 'dispatch') renderDispatch();
+  if (name === 'settings') renderSettings();
+}
+
+function toast(msg, err) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.background = err ? '#A32D2D' : '#1B3A6B';
+  t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function populateSelects() {
+  ['fShift','eShift'].forEach(id => { var el=document.getElementById(id); if(el) el.innerHTML=config.shifts.map(s=>`<option>${s}</option>`).join(''); });
+  ['fType','eType'].forEach(id   => { var el=document.getElementById(id); if(el) el.innerHTML=config.pallet_types.map(t=>`<option>${t}</option>`).join(''); });
+}
+
+function localDateStr(d) {
+  var yyyy = d.getFullYear();
+  var mm   = String(d.getMonth() + 1).padStart(2, '0');
+  var dd   = String(d.getDate()).padStart(2, '0');
+  return yyyy + '-' + mm + '-' + dd;
+}
+
+function renderMetrics() {
+  var today = localDateStr(new Date());
+  document.getElementById('m-total').textContent    = allRows.length;
+  document.getElementById('m-today').textContent    = allRows.filter(r=>r.date===today).length;
+  document.getElementById('m-storage').textContent  = allRows.filter(r=>(r.dispatch_status||'In Storage')==='In Storage').length;
+  document.getElementById('m-rejected').textContent = allRows.filter(r=>r.status==='Rejected').length;
+  document.getElementById('m-reworked').textContent = allRows.filter(r=>r.status==='Reworked').length;
+}
+
+function badgeProd(s) { var c=s==='Pass'?'badge-pass':s==='Rejected'?'badge-rejected':'badge-reworked'; return `<span class="badge ${c}">${s}</span>`; }
+function badgeDisp(s) { var c=s==='Dispatched'?'badge-dispatched':'badge-storage'; return `<span class="badge ${c}">${s||'In Storage'}</span>`; }
+
+function tableHtml(rows, actions) {
+  if (!rows.length) return `<div class="empty-state">No entries found.</div>`;
+  var ah = actions ? '<th>Actions</th>' : '';
+  return `<table><thead><tr><th>Seq No.</th><th>Date</th><th>Time</th><th>Shift</th><th>Type</th><th>Prod. Status</th><th>Dispatch</th><th>Notes</th>${ah}</tr></thead><tbody>`
+    + rows.map(r => {
+        var dispBtn = r.dispatch_status!=='Dispatched'
+          ? `<button class="btn-sm btn-dispatch" onclick="openDispatch('${r.seq}','${r.type}','${r.shift}')">Dispatch</button>`
+          : `<span style="font-size:11px;color:var(--muted)">${r.customer||''} · ${r.dispatch_date||''}</span>`;
+        var ac = actions ? `<td><div style="display:flex;gap:5px;align-items:center">${dispBtn}<button class="btn-sm btn-edit" onclick="openEdit('${r.seq}','${r.shift}','${r.type}','${r.status}',\`${(r.notes||'').replace(/`/g,"'")}\`)">Edit</button><button class="btn-sm btn-del" onclick="deletePallet('${r.seq}')">Delete</button></div></td>` : '';
+        return `<tr><td><span class="seq-num">${r.seq}</span></td><td>${r.date}</td><td>${r.time}</td><td>${r.shift}</td><td>${r.type}</td><td>${badgeProd(r.status)}</td><td>${badgeDisp(r.dispatch_status)}</td><td style="color:var(--muted);font-size:12px">${r.notes||''}</td>${ac}</tr>`;
+      }).join('') + '</tbody></table>';
+}
+
+function renderToday()    { var t=localDateStr(new Date()); document.getElementById('todayTable').innerHTML   = tableHtml([...allRows].filter(r=>r.date===t).reverse(), true); }
+function renderDispatch() { document.getElementById('dispatchTable').innerHTML  = tableHtml([...allRows].filter(r=>(r.dispatch_status||'In Storage')==='In Storage'&&r.status!=='Rejected').reverse(), true); }
+function renderRecords()  {
+  var fs=document.getElementById('fltStatus').value, fsh=document.getElementById('fltShift').value,
+      fd=document.getElementById('fltDate').value,   ft=document.getElementById('fltType').value,
+      fds=document.getElementById('fltDispatch').value;
+  var dates=[...new Set(allRows.map(r=>r.date))].sort().reverse();
+  var types=[...new Set(allRows.map(r=>r.type))].sort();
+  var shifts=[...new Set(allRows.map(r=>r.shift))].sort();
+  document.getElementById('fltDate').innerHTML  = '<option value="">All dates</option>'  + dates.map(d=>`<option ${d===fd?'selected':''}>${d}</option>`).join('');
+  document.getElementById('fltType').innerHTML  = '<option value="">All types</option>'  + types.map(t=>`<option ${t===ft?'selected':''}>${t}</option>`).join('');
+  document.getElementById('fltShift').innerHTML = '<option value="">All shifts</option>' + shifts.map(s=>`<option ${s===fsh?'selected':''}>${s}</option>`).join('');
+  document.getElementById('recordsTable').innerHTML = tableHtml([...allRows].filter(r=>(!fs||r.status===fs)&&(!fsh||r.shift===fsh)&&(!fd||r.date===fd)&&(!ft||r.type===ft)&&(!fds||(r.dispatch_status||'In Storage')===fds)).reverse(), true);
+}
+
+async function logPallet() {
+  if (!getUrl()) { toast('Connect your Google Sheet first', true); return; }
+  var btn=document.getElementById('btnLog'); btn.disabled=true; btn.textContent='Logging...';
+  try {
+    var d = await apiPost({ action:'append', shift:document.getElementById('fShift').value, type:document.getElementById('fType').value, status:document.getElementById('fStatus').value, notes:document.getElementById('fNotes').value.trim() });
+    if (d.ok) { toast('Logged '+d.seq); document.getElementById('fNotes').value=''; await loadLog(); }
+    else toast('Error: '+d.error, true);
+  } catch(e) { toast('Could not reach Google Sheet', true); }
+  btn.disabled=false; btn.textContent='+ Log pallet';
+}
+
+function openDispatch(seq,type,shift) {
+  document.getElementById('dSeq').value=seq;
+  document.getElementById('dPalletInfo').value=`${seq} — ${type} (${shift})`;
+  document.getElementById('dDate').value=localDateStr(new Date());
+  document.getElementById('dCustomer').value='';
+  document.getElementById('dispatchModal').classList.add('open');
+}
+
+async function confirmDispatch() {
+  var seq=document.getElementById('dSeq').value, customer=document.getElementById('dCustomer').value.trim(), date=document.getElementById('dDate').value;
+  if (!customer) { toast('Please enter a customer / destination', true); return; }
+  await apiPost({action:'update',seq,field:'dispatch_status',value:'Dispatched'});
+  await apiPost({action:'update',seq,field:'customer',value:customer});
+  await apiPost({action:'update',seq,field:'dispatch_date',value:date});
+  closeModal(); toast(seq+' dispatched to '+customer); await loadLog(); renderDispatch();
+}
+
+function openEdit(seq,shift,type,status,notes) {
+  document.getElementById('eSeq').value=seq; document.getElementById('eShift').value=shift;
+  document.getElementById('eType').value=type; document.getElementById('eStatus').value=status;
+  document.getElementById('eNotes').value=notes; document.getElementById('editModal').classList.add('open');
+}
+
+async function confirmEdit() {
+  var seq=document.getElementById('eSeq').value;
+  await apiPost({action:'update',seq,field:'shift', value:document.getElementById('eShift').value});
+  await apiPost({action:'update',seq,field:'type',  value:document.getElementById('eType').value});
+  await apiPost({action:'update',seq,field:'status',value:document.getElementById('eStatus').value});
+  await apiPost({action:'update',seq,field:'notes', value:document.getElementById('eNotes').value.trim()});
+  closeModal(); toast(seq+' updated'); await loadLog();
+}
+
+async function deletePallet(seq) {
+  if (!confirm(`Delete ${seq}? This cannot be undone.`)) return;
+  var d = await apiPost({action:'delete',seq});
+  if (d.ok) { toast(seq+' deleted'); await loadLog(); renderRecords(); }
+  else toast('Delete failed', true);
+}
+
+function renderSettings() {
+  document.getElementById('typeList').innerHTML  = config.pallet_types.map((t,i)=>`<div class="tag">${t}<button class="tag-del" onclick="removeType(${i})">×</button></div>`).join('');
+  document.getElementById('shiftList').innerHTML = config.shifts.map((s,i)=>       `<div class="tag">${s}<button class="tag-del" onclick="removeShift(${i})">×</button></div>`).join('');
+  var u=document.getElementById('scriptUrlSetting'); if(u) u.value=getUrl();
+}
+
+function addType()      { var v=document.getElementById('newType').value.trim();  if(!v)return; config.pallet_types.push(v); document.getElementById('newType').value='';  saveConfigRemote(); renderSettings(); populateSelects(); }
+function removeType(i)  { config.pallet_types.splice(i,1); saveConfigRemote(); renderSettings(); populateSelects(); }
+function addShift()     { var v=document.getElementById('newShift').value.trim(); if(!v)return; config.shifts.push(v); document.getElementById('newShift').value=''; saveConfigRemote(); renderSettings(); populateSelects(); }
+function removeShift(i) { config.shifts.splice(i,1); saveConfigRemote(); renderSettings(); populateSelects(); }
+
+async function saveConfigRemote() {
+  try { await apiPost({action:'config',pallet_types:config.pallet_types,shifts:config.shifts}); toast('Settings saved'); }
+  catch(e) { toast('Could not save settings', true); }
+}
+
+function exportCSV() {
+  if (!allRows.length) { toast('No records to export', true); return; }
+  var h=['Seq No.','Date','Time','Shift','Type','Prod Status','Dispatch Status','Customer','Dispatch Date','Notes'];
+  var csv=[h,...allRows.map(r=>[r.seq,r.date,r.time,r.shift,r.type,r.status,r.dispatch_status||'In Storage',r.customer||'',r.dispatch_date||'',r.notes||''])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  var a=document.createElement('a'); a.href='data:text/csv,'+encodeURIComponent(csv);
+  a.download='EDM_Pallet_Log_'+localDateStr(new Date())+'.csv'; a.click(); toast('CSV exported');
+}
+
+function closeModal() { document.querySelectorAll('.modal-bg').forEach(m=>m.classList.remove('open')); }
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal();}));
+init();
+</script>
+</body>
+</html>
